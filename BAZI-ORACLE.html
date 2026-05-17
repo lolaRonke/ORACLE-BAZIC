@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BAZI ORACLE — Les 4 piliers du destin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap"/>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #000; }
+    input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1) opacity(0.4); }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(140,80,255,0.3); border-radius: 4px; }
+    @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ─── DONNÉES ─────────────────────────────────────────────────────────────────
+const STEMS = ["Jia","Yi","Bing","Ding","Wu","Ji","Geng","Xin","Ren","Gui"];
+const BRANCHES = ["Zi","Chou","Yin","Mao","Chen","Si","Wu","Wei","Shen","You","Xu","Hai"];
+const STEM_ELEMENTS = ["Wood","Wood","Fire","Fire","Earth","Earth","Metal","Metal","Water","Water"];
+const BRANCH_ELEMENTS = ["Water","Earth","Wood","Wood","Earth","Fire","Fire","Earth","Metal","Metal","Earth","Water"];
+const BRANCH_HIDDEN = {
+  Zi:["Water"],Chou:["Earth","Water","Metal"],Yin:["Wood","Fire","Earth"],
+  Mao:["Wood"],Chen:["Earth","Wood","Water"],Si:["Fire","Earth","Metal"],
+  Wu:["Fire","Earth"],Wei:["Earth","Fire","Wood"],Shen:["Metal","Water","Earth"],
+  You:["Metal"],Xu:["Earth","Metal","Fire"],Hai:["Water","Wood"]
+};
+const STEM_NAMES = {
+  Jia:"Jiǎ Bois Yang",Yi:"Yǐ Bois Yin",Bing:"Bǐng Feu Yang",Ding:"Dīng Feu Yin",
+  Wu:"Wù Terre Yang",Ji:"Jǐ Terre Yin",Geng:"Gēng Métal Yang",Xin:"Xīn Métal Yin",
+  Ren:"Rén Eau Yang",Gui:"Guǐ Eau Yin"
+};
+const ELEMENT_COLORS = {Wood:"#4ade80",Fire:"#f87171",Earth:"#fbbf24",Metal:"#e2e8f0",Water:"#60a5fa"};
+const ELEMENT_FR = {Wood:"Bois",Fire:"Feu",Earth:"Terre",Metal:"Métal",Water:"Eau"};
+const ELEMENT_ICONS = {Wood:"🌿",Fire:"🔥",Earth:"🏔",Metal:"⚔️",Water:"💧"};
+const ASTRES = [
+  {name:"Soleil",icon:"☀️",domain:"Identité & force vitale",color:"#fbbf24"},
+  {name:"Lune",icon:"🌙",domain:"Émotions & inconscient",color:"#c4b5fd"},
+  {name:"Mars",icon:"♂",domain:"Défis & action",color:"#f87171"},
+  {name:"Vénus",icon:"♀",domain:"Relations & plaisir",color:"#f9a8d4"},
+  {name:"Mercure",icon:"☿",domain:"Messages & adaptation",color:"#6ee7b7"},
+  {name:"Jupiter",icon:"♃",domain:"Évolution & chance",color:"#93c5fd"},
+];
+const ASTRES_TABLE = {
+  Soleil:{Wood:"Vision claire, nature douce",Fire:"Leadership ardent, charisme",Earth:"Identité ancrée, fiabilité",Metal:"Structure intérieure, précision",Water:"Identité fluide, adaptabilité"},
+  Lune:{Wood:"Émotions douces, empathie profonde",Fire:"Sensibilité vive, intuition ardente",Earth:"Émotions stables, besoin de sécurité",Metal:"Monde intérieur structuré, retenu",Water:"Âme océanique, émotions profondes"},
+  Mars:{Wood:"Défis créatifs, action inspirée",Fire:"Combativité, élan vital brûlant",Earth:"Obstacles de patience, ancrage",Metal:"Discipline tranchante, ruptures",Water:"Défis de fluidité, résistance douce"},
+  Vénus:{Wood:"Amour en croissance, curiosité",Fire:"Passion ardente, intensité",Earth:"Relations stables et ancrées",Metal:"Amour exigeant, beauté formelle",Water:"Amour intuitif, fusion émotionnelle"},
+  Mercure:{Wood:"Messages inspirés, créativité",Fire:"Communication brillante, clarté",Earth:"Mots concrets, pragmatisme",Metal:"Précision verbale, analyse",Water:"Intuition communicative, flux"},
+  Jupiter:{Wood:"Expansion créative, floraison",Fire:"Évolution rapide, enthousiasme",Earth:"Croissance solide, abondance",Metal:"Succès structuré, récompense",Water:"Chance intuitive, profondeur"},
+};
+const MASTER_PERSONALITY = {
+  Jia:"Vous êtes un arbre majestueux — ambitieux, droit et visionnaire. Votre force réside dans votre croissance constante.",
+  Yi:"Souple comme une liane, vous vous adaptez sans vous briser. Votre sensibilité est votre plus grande force.",
+  Bing:"Tel le soleil, vous illuminez tout autour de vous. Charismatique et généreux, vous êtes né pour inspirer.",
+  Ding:"Flamme douce mais tenace, vous éclairez les cœurs. Votre intuition est votre boussole la plus fiable.",
+  Wu:"Montagne immobile, vous incarnez la stabilité. Les autres s'appuient sur vous — et vous prospérez dans cette confiance.",
+  Ji:"Terre fertile, vous nourrissez les autres avec discrétion et profondeur. Votre sagesse s'accumule en silence.",
+  Geng:"Métal brut prêt à être forgé — vous avez la discipline et la détermination d'un guerrier. La transformation est votre chemin.",
+  Xin:"Joyau raffiné, vous êtes doté d'un sens esthétique exceptionnel et d'une intelligence tranchante comme un diamant.",
+  Ren:"Rivière puissante, vous avancez avec force et profondeur. Votre intelligence coule là où elle peut.",
+  Gui:"Pluie fine qui nourrit en secret — votre sagesse opère dans l'invisible. Intuition et mystère sont vos alliés.",
+};
+const ELEMENT_ADVICE = {
+  Wood:{excess:"Tu as un excès de Bois : énergie créatrice puissante, mais risque de dispersion. Apprends à finir ce que tu commences avant d'ouvrir de nouvelles pistes.",lack:"Tu manques de Bois : la croissance et l'initiative te coûtent. Conseil : intègre davantage de verdure dans ton quotidien, pratique une activité créatrice régulière (dessin, écriture, jardinage) et ose formuler tes projets à voix haute.",balanced:"Ton Bois est équilibré : tu avances avec mesure et créativité sans débordement."},
+  Fire:{excess:"Tu as un excès de Feu : charisme et passion à revendre, mais attention à l'épuisement et à l'impatience. Cultive des moments de calme intentionnel.",lack:"Tu manques de Feu : l'enthousiasme et la visibilité te font parfois défaut. Conseil : expose-toi à la lumière naturelle chaque matin, porte des couleurs chaudes (rouge, orange), et pratique la prise de parole — même en petit groupe.",balanced:"Ton Feu est équilibré : tu rayonnes avec justesse, sans brûler ce qui t'entoure."},
+  Earth:{excess:"Tu as un excès de Terre : grande stabilité, mais risque de rigidité. Accepte l'incertitude comme une alliée.",lack:"Tu manques de Terre : le sentiment d'ancrage est fragile. Conseil : crée des routines quotidiennes simples, travaille avec tes mains, et reviens régulièrement à l'essentiel — ton corps est ton ancre.",balanced:"Ta Terre est équilibrée : tu offres un soutien fiable sans te perdre dans les besoins des autres."},
+  Metal:{excess:"Tu as un excès de Métal : exigence et rigueur sont tes forces, mais attention au perfectionnisme. Autorise-toi l'imperfection.",lack:"Tu manques de Métal : la structure et la discipline peuvent te faire défaut. Conseil : établis des priorités claires chaque semaine, pratique un art qui demande de la précision, et apprends à dire non — c'est un acte de puissance.",balanced:"Ton Métal est équilibré : tu structures sans étouffer, tu tranches sans blesser."},
+  Water:{excess:"Tu as un excès d'Eau : profondeur et intuition hors du commun, mais risque de repli. Ancre-toi dans le concret régulièrement.",lack:"Tu manques d'Eau : la fluidité et la profondeur introspective ont besoin d'être cultivées. Conseil : réserve du temps pour le silence et la réflexion, hydrate-toi davantage, explore la méditation ou l'écriture de journal.",balanced:"Ton Eau est équilibrée : tu navigues les émotions sans te noyer, avec sagesse et fluidité."},
+};
+const CYCLE_PREDICTIONS = {
+  "Production (favorable)":{label:"Favorable",col:"#4ade80",bg:"rgba(74,222,128,0.1)",border:"rgba(74,222,128,0.3)",text:(el)=>`Période de croissance. ${ELEMENT_FR[el]} nourrit ton essence. Idéal pour les projets ambitieux.`},
+  "Destruction (défavorable)":{label:"Défavorable",col:"#f87171",bg:"rgba(248,113,113,0.1)",border:"rgba(248,113,113,0.3)",text:(el)=>`Énergie de friction. ${ELEMENT_FR[el]} crée des turbulences. Avance avec discernement.`},
+  "Soutien mutuel":{label:"Harmonie",col:"#c4b5fd",bg:"rgba(196,181,253,0.1)",border:"rgba(196,181,253,0.3)",text:(el)=>`Harmonie totale. ${ELEMENT_FR[el]} renforce ton être profond. Santé, clarté, confiance.`},
+  "Neutre":{label:"Neutre",col:"#94a3b8",bg:"rgba(148,163,184,0.08)",border:"rgba(148,163,184,0.2)",text:(el)=>`Influence modérée. ${ELEMENT_FR[el]} apporte des opportunités à saisir avec discernement.`},
+};
+
+// ─── ALGORITHMES ─────────────────────────────────────────────────────────────
+function getBaZi(year,month,day,hour) {
+  const base=new Date(1900,0,31);
+  const target=new Date(year,month-1,day);
+  const days=Math.floor((target-base)/86400000);
+  const yearStemIdx=(year-4)%10;
+  const yearBranchIdx=(year-4)%12;
+  const monthStemIdx=(((year-4)%10)*2+month+1)%10;
+  const monthBranchIdx=(month+1)%12;
+  const dayStemIdx=((days%10)+10)%10;
+  const dayBranchIdx=((days%12)+12)%12;
+  const hourBranchIdx=Math.floor(((hour+1)%24)/2)%12;
+  const hourStemIdx=(dayStemIdx%5*2+hourBranchIdx)%10;
+  return {
+    year:{stem:STEMS[yearStemIdx],branch:BRANCHES[yearBranchIdx],stemEl:STEM_ELEMENTS[yearStemIdx],branchEl:BRANCH_ELEMENTS[yearBranchIdx]},
+    month:{stem:STEMS[monthStemIdx],branch:BRANCHES[monthBranchIdx],stemEl:STEM_ELEMENTS[monthStemIdx],branchEl:BRANCH_ELEMENTS[monthBranchIdx]},
+    day:{stem:STEMS[dayStemIdx],branch:BRANCHES[dayBranchIdx],stemEl:STEM_ELEMENTS[dayStemIdx],branchEl:BRANCH_ELEMENTS[dayBranchIdx]},
+    hour:{stem:STEMS[hourStemIdx],branch:BRANCHES[hourBranchIdx],stemEl:STEM_ELEMENTS[hourStemIdx],branchEl:BRANCH_ELEMENTS[hourBranchIdx]},
+  };
+}
+function getElementScores(bazi) {
+  const s={Wood:0,Fire:0,Earth:0,Metal:0,Water:0};
+  const add=(el,w=1)=>{if(el&&s[el]!==undefined)s[el]+=w;};
+  ["year","month","day","hour"].forEach(p=>{
+    add(bazi[p].stemEl,1);add(bazi[p].branchEl,0.8);
+    (BRANCH_HIDDEN[bazi[p].branch]||[]).forEach(h=>add(h,0.3));
+  });
+  return s;
+}
+function getCycleRelation(stemEl,dayEl) {
+  if(stemEl===dayEl) return "Soutien mutuel";
+  const prod={Wood:"Fire",Fire:"Earth",Earth:"Metal",Metal:"Water",Water:"Wood"};
+  const dest={Wood:"Earth",Fire:"Metal",Earth:"Water",Metal:"Wood",Water:"Fire"};
+  if(prod[stemEl]===dayEl||prod[dayEl]===stemEl) return "Production (favorable)";
+  if(dest[stemEl]===dayEl||dest[dayEl]===stemEl) return "Destruction (défavorable)";
+  return "Neutre";
+}
+function computeDaYun(bazi,gender) {
+  const yearStemIdx=STEMS.indexOf(bazi.year.stem);
+  const isYang=yearStemIdx%2===0;
+  const isDirect=(gender==="male"&&isYang)||(gender==="female"&&!isYang);
+  const mStemIdx=STEMS.indexOf(bazi.month.stem);
+  const mBranchIdx=BRANCHES.indexOf(bazi.month.branch);
+  const dayEl=STEM_ELEMENTS[STEMS.indexOf(bazi.day.stem)];
+  const cycles=[];let ageStart=3;
+  for(let i=1;i<=8;i++){
+    const sIdx=isDirect?(mStemIdx+i)%10:((mStemIdx-i)%10+10)%10;
+    const bIdx=isDirect?(mBranchIdx+i)%12:((mBranchIdx-i)%12+12)%12;
+    const stem=STEMS[sIdx],branch=BRANCHES[bIdx];
+    const stemEl=STEM_ELEMENTS[sIdx],branchEl=BRANCH_ELEMENTS[bIdx];
+    const relation=getCycleRelation(stemEl,dayEl);
+    cycles.push({startAge:ageStart,endAge:ageStart+9,stem,branch,stemEl,branchEl,relation,prediction:CYCLE_PREDICTIONS[relation]?.text(stemEl)||""});
+    ageStart+=10;
+  }
+  return {cycles,isDirect,startAge:3};
+}
+function drawAstres(scores,masterStem) {
+  const total=Object.values(scores).reduce((a,b)=>a+b,0);
+  const els=Object.keys(scores);
+  const probs={};
+  els.forEach(el=>{probs[el]=0.7*(scores[el]/total)+0.3*0.2;});
+  const pt=Object.values(probs).reduce((a,b)=>a+b,0);
+  els.forEach(el=>probs[el]/=pt);
+  const draw={};
+  ASTRES.forEach(astre=>{
+    let r=Math.random();let chosen=els[els.length-1];
+    for(const el of els){r-=probs[el];if(r<=0){chosen=el;break;}}
+    const masterEl=STEM_ELEMENTS[STEMS.indexOf(masterStem)];
+    let relation=null;
+    if(astre.name==="Soleil"){
+      if(chosen===masterEl)relation="harmonie";
+      else{
+        const prod={Wood:"Fire",Fire:"Earth",Earth:"Metal",Metal:"Water",Water:"Wood"};
+        const dest={Wood:"Earth",Fire:"Metal",Earth:"Water",Metal:"Wood",Water:"Fire"};
+        if(prod[masterEl]===chosen||prod[chosen]===masterEl)relation="soutien";
+        else if(dest[masterEl]===chosen||dest[chosen]===masterEl)relation="conflit intérieur";
+        else relation="neutre";
+      }
+    }
+    draw[astre.name]={element:chosen,meaning:ASTRES_TABLE[astre.name]?.[chosen]||"Énergie singulière",relation};
+  });
+  return draw;
+}
+
+// ─── COMPOSANTS ──────────────────────────────────────────────────────────────
+function StarField() {
+  const ref=useRef(null);
+  useEffect(()=>{
+    const c=ref.current;if(!c)return;
+    const ctx=c.getContext("2d");
+    c.width=c.offsetWidth;c.height=c.offsetHeight;
+    const stars=Array.from({length:100},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.4+0.2,o:Math.random()*0.7+0.3,sp:Math.random()*0.003+0.001,ph:Math.random()*Math.PI*2}));
+    let f=0,raf;
+    function draw(){ctx.clearRect(0,0,c.width,c.height);stars.forEach(s=>{ctx.globalAlpha=s.o*(0.5+0.5*Math.sin(f*s.sp+s.ph));ctx.fillStyle="#e2d9f3";ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;f++;raf=requestAnimationFrame(draw);}
+    draw();return()=>cancelAnimationFrame(raf);
+  },[]);
+  return <canvas ref={ref} style={{position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none"}}/>;
+}
+
+function RadarChart({scores}) {
+  const els=["Wood","Fire","Earth","Metal","Water"];
+  const max=Math.max(...Object.values(scores),1);
+  const cx=100,cy=100,r=70;
+  const pts=els.map((el,i)=>{const a=(i/5)*Math.PI*2-Math.PI/2;const v=(scores[el]||0)/max;return[cx+r*v*Math.cos(a),cy+r*v*Math.sin(a)];});
+  const gPts=els.map((_,i)=>{const a=(i/5)*Math.PI*2-Math.PI/2;return[cx+r*Math.cos(a),cy+r*Math.sin(a)];});
+  return(
+    <svg viewBox="0 0 200 200" style={{width:"100%",maxWidth:200,margin:"0 auto",display:"block"}}>
+      {[0.25,0.5,0.75,1].map(s=>{const gp=els.map((_,i)=>{const a=(i/5)*Math.PI*2-Math.PI/2;return`${cx+r*s*Math.cos(a)},${cy+r*s*Math.sin(a)}`;}).join(" ");return<polygon key={s} points={gp} fill="none" stroke="rgba(180,140,255,0.15)" strokeWidth="0.8"/>;})}
+      {gPts.map((p,i)=><line key={i} x1={cx} y1={cy} x2={p[0]} y2={p[1]} stroke="rgba(180,140,255,0.2)" strokeWidth="0.8"/>)}
+      <polygon points={pts.map(p=>p.join(",")).join(" ")} fill="rgba(150,100,255,0.25)" stroke="rgba(200,150,255,0.8)" strokeWidth="1.5"/>
+      {pts.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r="3" fill={ELEMENT_COLORS[els[i]]}/>)}
+      {gPts.map((p,i)=>{const a=(i/5)*Math.PI*2-Math.PI/2;const lx=cx+(r+16)*Math.cos(a),ly=cy+(r+16)*Math.sin(a);return<text key={i} x={lx} y={ly} textAnchor="middle" dominantBaseline="middle" fontSize="9" fill={ELEMENT_COLORS[els[i]]}>{ELEMENT_ICONS[els[i]]}</text>;})}
+    </svg>
+  );
+}
+
+function PillarCard({label,pillar}) {
+  const col=ELEMENT_COLORS[pillar.stemEl]||"#a78bfa";
+  return(
+    <div style={{background:"rgba(15,5,35,0.85)",border:`1px solid ${col}33`,borderRadius:12,padding:"12px 8px",textAlign:"center",flex:1,boxShadow:`0 0 18px ${col}22`}}>
+      <div style={{fontSize:8,letterSpacing:2,color:"rgba(180,150,255,0.5)",textTransform:"uppercase",marginBottom:5,fontFamily:"Cinzel,serif"}}>{label}</div>
+      <div style={{fontSize:12,fontFamily:"Cinzel,serif",color:col,fontWeight:600,marginBottom:2}}>{pillar.stem}</div>
+      <div style={{width:1,height:16,background:`linear-gradient(to bottom,${col}44,transparent)`,margin:"0 auto 6px"}}/>
+      <div style={{fontSize:12,fontFamily:"Cinzel,serif",color:"rgba(200,190,255,0.8)",fontWeight:600,marginBottom:2}}>{pillar.branch}</div>
+      <div style={{fontSize:8,color:ELEMENT_COLORS[pillar.branchEl],marginTop:2}}>{ELEMENT_ICONS[pillar.branchEl]}</div>
+    </div>
+  );
+}
+
+function AstreCard({astre,data,delay}) {
+  const [vis,setVis]=useState(false);
+  useEffect(()=>{const t=setTimeout(()=>setVis(true),delay);return()=>clearTimeout(t);},[delay]);
+  const col=astre.color;const elCol=ELEMENT_COLORS[data.element];
+  return(
+    <div style={{opacity:vis?1:0,transform:vis?"translateY(0)":"translateY(16px)",transition:"all 0.5s ease",background:"rgba(10,3,25,0.9)",border:`1px solid ${col}44`,borderRadius:14,padding:"14px 12px",display:"flex",gap:10,alignItems:"flex-start"}}>
+      <div style={{fontSize:20,minWidth:28,textAlign:"center",paddingTop:2}}>{astre.icon}</div>
+      <div style={{flex:1}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+          <span style={{fontFamily:"Cinzel,serif",fontSize:12,color:col,fontWeight:600}}>{astre.name}</span>
+          <span style={{fontSize:9,color:elCol,background:`${elCol}18`,borderRadius:20,padding:"2px 7px",fontFamily:"Cinzel,serif"}}>{ELEMENT_ICONS[data.element]} {ELEMENT_FR[data.element]}</span>
+        </div>
+        <div style={{fontSize:10,color:"rgba(180,160,220,0.45)",marginBottom:5,fontStyle:"italic"}}>{astre.domain}</div>
+        <div style={{fontSize:12,color:"rgba(220,210,240,0.85)",lineHeight:1.5,fontFamily:"Lora,serif"}}>{data.meaning}</div>
+        {data.relation&&<div style={{marginTop:7,fontSize:9,padding:"3px 9px",borderRadius:20,display:"inline-block",background:data.relation==="harmonie"?"rgba(74,222,128,0.12)":data.relation==="soutien"?"rgba(96,165,250,0.12)":"rgba(248,113,113,0.12)",color:data.relation==="harmonie"?"#4ade80":data.relation==="soutien"?"#60a5fa":"#f87171"}}>✦ {data.relation}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ─── APPLICATION PRINCIPALE ──────────────────────────────────────────────────
+function App() {
+  const [screen,setScreen]=useState("home");
+  const [form,setForm]=useState({date:"",hour:"12",name:"",gender:"female"});
+  const [result,setResult]=useState(null);
+  const [tab,setTab]=useState("personnalite");
+  const [astres,setAstres]=useState(null);
+  const [aiInsight,setAiInsight]=useState("");
+  const [aiLoading,setAiLoading]=useState(false);
+  const [consultDomain,setConsultDomain]=useState(null);
+  const [consultQ,setConsultQ]=useState("");
+  const [consultA,setConsultA]=useState("");
+  const [consultLoading,setConsultLoading]=useState(false);
+
+  const compute=()=>{
+    if(!form.date)return;
+    const [y,m,d]=form.date.split("-").map(Number);
+    const h=parseInt(form.hour)||12;
+    const bazi=getBaZi(y,m,d,h);
+    const scores=getElementScores(bazi);
+    const master=bazi.day.stem;
+    const draw=drawAstres(scores,master);
+    const dayun=computeDaYun(bazi,form.gender);
+    setResult({bazi,scores,master,dayun,birthYear:y});
+    setAstres(draw);setTab("personnalite");setScreen("result");
+  };
+
+  const callAI=async(prompt)=>{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,messages:[{role:"user",content:prompt}]})
+    });
+    const data=await res.json();
+    return data.content?.find(b=>b.type==="text")?.text||"";
+  };
+
+  const getAiInsight=async()=>{
+    if(!result||aiLoading)return;
+    setAiLoading(true);setAiInsight("");
+    try{
+      const {scores,master}=result;
+      const dom=Object.entries(scores).sort((a,b)=>b[1]-a[1])[0][0];
+      const weak=Object.entries(scores).sort((a,b)=>a[1]-b[1])[0][0];
+      const t=await callAI(`Tu es un oracle BaZi mystique et poétique. L'utilisateur ${form.name?"prénommé "+form.name+" ":""}a pour Maître du Jour : ${STEM_NAMES[master]||master}. Son élément dominant est ${ELEMENT_FR[dom]} et son élément en carence est ${ELEMENT_FR[weak]}. Donne une lecture du destin en 3 courts paragraphes : 1) Nature profonde, 2) Défi principal, 3) Conseil pratique. Style mystique, poétique, bienveillant. Maximum 150 mots.`);
+      setAiInsight(t);
+    }catch(e){setAiInsight("L'oracle se recueille… réessaie dans un instant.");}
+    setAiLoading(false);
+  };
+
+  const getConsultAnswer=async()=>{
+    if(!result||!consultDomain||!consultQ.trim()||consultLoading)return;
+    setConsultLoading(true);setConsultA("");
+    try{
+      const {scores,master}=result;
+      const dom=Object.entries(scores).sort((a,b)=>b[1]-a[1])[0][0];
+      const weak=Object.entries(scores).sort((a,b)=>a[1]-b[1])[0][0];
+      const t=await callAI(`Tu es un oracle BaZi mystique et bienveillant.\nProfil${form.name?" de "+form.name:""} : Maître du Jour ${STEM_NAMES[master]||master}, élément dominant ${ELEMENT_FR[dom]}, carence en ${ELEMENT_FR[weak]}.\nDomaine : ${consultDomain.label}.\nQuestion : "${consultQ}"\nRéponds en 3 parties : 1. Ce que tes éléments révèlent (2-3 phrases), 2. Le message de l'oracle (poétique, 2-3 phrases), 3. L'action concrète (1-2 phrases). Max 180 mots.`);
+      setConsultA(t);
+    }catch(e){setConsultA("L'oracle se recueille… réessaie dans un instant.");}
+    setConsultLoading(false);
+  };
+
+  const S={fontFamily:"Lora,serif"};
+  const CINZEL={fontFamily:"Cinzel,serif"};
+
+  // ── ACCUEIL ──
+  if(screen==="home") return(
+    <div style={{minHeight:"100vh",background:"radial-gradient(ellipse at 60% 0%,#1a0a3a,#0a0318 60%,#000)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24,position:"relative",overflow:"hidden",...S}}>
+      <StarField/>
+      <div style={{position:"absolute",width:460,height:460,borderRadius:"50%",border:"1px solid rgba(160,100,255,0.08)",top:"50%",left:"50%",transform:"translate(-50%,-50%)"}}/>
+      <div style={{position:"absolute",width:300,height:300,borderRadius:"50%",border:"1px solid rgba(160,100,255,0.12)",top:"50%",left:"50%",transform:"translate(-50%,-50%)"}}/>
+      <div style={{position:"relative",zIndex:1,textAlign:"center",maxWidth:440}}>
+        <div style={{fontSize:42,marginBottom:8,filter:"drop-shadow(0 0 20px #fbbf2488)"}}>☯</div>
+        <h1 style={{...CINZEL,fontSize:26,fontWeight:900,color:"#e2d9f3",margin:"0 0 6px",letterSpacing:4,fontFamily:"Cinzel Decorative,serif",textShadow:"0 0 40px rgba(180,120,255,0.5)"}}>BAZI ORACLE</h1>
+        <p style={{fontSize:10,letterSpacing:5,color:"rgba(180,140,255,0.5)",textTransform:"uppercase",marginBottom:28,...CINZEL}}>Les 4 piliers du destin</p>
+        <div style={{width:50,height:1,background:"linear-gradient(to right,transparent,rgba(180,100,255,0.5),transparent)",margin:"0 auto 28px"}}/>
+        <p style={{fontSize:15,color:"rgba(220,210,240,0.65)",lineHeight:1.8,marginBottom:36,fontStyle:"italic"}}>"Le ciel t'attend.<br/>Entre ta date de naissance."</p>
+        <button onClick={()=>setScreen("form")} style={{background:"linear-gradient(135deg,rgba(120,60,200,0.4),rgba(60,20,120,0.6))",border:"1px solid rgba(180,100,255,0.5)",borderRadius:50,padding:"13px 38px",color:"#e2d9f3",fontSize:12,letterSpacing:3,...CINZEL,cursor:"pointer",fontWeight:600,boxShadow:"0 0 30px rgba(140,60,255,0.3)",textTransform:"uppercase"}}>
+          Obtenir mon oracle
+        </button>
+        <div style={{display:"flex",gap:20,justifyContent:"center",marginTop:44}}>
+          {["☀️ 6 Astres","⚡ 5 Éléments","✦ 4 Piliers"].map(t=><div key={t} style={{fontSize:9,color:"rgba(160,130,200,0.35)",letterSpacing:1,...CINZEL}}>{t}</div>)}
+        </div>
+      </div>
+    </div>
+  );
+
+  // ── FORMULAIRE ──
+  if(screen==="form") return(
+    <div style={{minHeight:"100vh",background:"radial-gradient(ellipse at 40% 0%,#130828,#060112 60%,#000)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24,position:"relative",overflow:"hidden",...S}}>
+      <StarField/>
+      <div style={{position:"relative",zIndex:1,width:"100%",maxWidth:380}}>
+        <button onClick={()=>setScreen("home")} style={{background:"none",border:"none",color:"rgba(180,140,255,0.4)",fontSize:10,letterSpacing:2,cursor:"pointer",...CINZEL,marginBottom:28,padding:0}}>← Retour</button>
+        <h2 style={{fontFamily:"Cinzel Decorative,serif",fontSize:19,color:"#e2d9f3",marginBottom:5,letterSpacing:2}}>Ton portail</h2>
+        <p style={{fontSize:12,color:"rgba(180,150,220,0.45)",marginBottom:28,fontStyle:"italic"}}>Ces données ouvrent ton mandala céleste</p>
+        <div style={{display:"flex",flexDirection:"column",gap:14}}>
+          {[{label:"Prénom (optionnel)",key:"name",type:"text",ph:"Comment t'appelle le ciel ?"},{label:"Date de naissance",key:"date",type:"date",ph:""},{label:"Heure de naissance (0-23)",key:"hour",type:"number",ph:"12",min:0,max:23}].map(f=>(
+            <div key={f.key}>
+              <label style={{display:"block",fontSize:8,letterSpacing:3,color:"rgba(180,140,255,0.45)",textTransform:"uppercase",...CINZEL,marginBottom:6}}>{f.label}</label>
+              <input type={f.type} placeholder={f.ph} min={f.min} max={f.max} value={form[f.key]} onChange={e=>setForm(v=>({...v,[f.key]:e.target.value}))}
+                style={{width:"100%",background:"rgba(20,5,50,0.8)",border:"1px solid rgba(120,80,200,0.3)",borderRadius:8,padding:"11px 14px",color:"#e2d9f3",fontSize:14,outline:"none",...S,colorScheme:"dark"}}/>
+            </div>
+          ))}
+          <div>
+            <label style={{display:"block",fontSize:8,letterSpacing:3,color:"rgba(180,140,255,0.45)",textTransform:"uppercase",...CINZEL,marginBottom:6}}>Énergie de naissance</label>
+            <div style={{display:"flex",gap:8}}>
+              {[{val:"female",label:"☽ Féminin"},{val:"male",label:"☉ Masculin"}].map(g=>(
+                <button key={g.val} onClick={()=>setForm(v=>({...v,gender:g.val}))} style={{flex:1,padding:"10px",borderRadius:8,border:`1px solid ${form.gender===g.val?"rgba(180,100,255,0.6)":"rgba(80,60,120,0.3)"}`,background:form.gender===g.val?"rgba(120,50,220,0.3)":"rgba(20,5,50,0.4)",color:form.gender===g.val?"#e2d9f3":"rgba(180,150,220,0.35)",fontSize:11,...CINZEL,cursor:"pointer",transition:"all 0.2s"}}>{g.label}</button>
+              ))}
+            </div>
+          </div>
+          <button onClick={compute} disabled={!form.date} style={{marginTop:6,background:form.date?"linear-gradient(135deg,rgba(150,80,255,0.5),rgba(80,30,180,0.7))":"rgba(40,20,80,0.4)",border:`1px solid ${form.date?"rgba(180,100,255,0.6)":"rgba(80,60,120,0.3)"}`,borderRadius:50,padding:"13px",color:form.date?"#e2d9f3":"rgba(180,150,220,0.3)",fontSize:12,letterSpacing:3,...CINZEL,cursor:form.date?"pointer":"not-allowed",fontWeight:600,textTransform:"uppercase",transition:"all 0.3s"}}>
+            Révéler mon destin
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // ── RÉSULTATS ──
+  if(!result)return null;
+  const {bazi,scores,master,dayun,birthYear}=result;
+  const dominant=Object.entries(scores).sort((a,b)=>b[1]-a[1])[0][0];
+  const weakest=Object.entries(scores).sort((a,b)=>a[1]-b[1])[0][0];
+  const TABS=["personnalite","elements","cycles","astres","consultation","destin"];
+  const TAB_LABELS={personnalite:"Piliers",elements:"Éléments",cycles:"Cycles",astres:"Astres",consultation:"Question",destin:"Oracle"};
+  const DOMAINS=[
+    {id:"ab",icon:"⚖️",label:"Décision A/B",color:"#fbbf24",desc:"Tu hésites entre deux voies"},
+    {id:"wealth",icon:"💰",label:"Richesse & Business",color:"#4ade80",desc:"Finances, projets, abondance"},
+    {id:"career",icon:"💼",label:"Carrière & Vocation",color:"#60a5fa",desc:"Emploi, mission, évolution"},
+    {id:"love",icon:"💕",label:"Amour & Relations",color:"#f9a8d4",desc:"Liens, rencontres, famille"},
+    {id:"hidden",icon:"🎲",label:"Ce qui est caché",color:"#c4b5fd",desc:"Révèle l'invisible"},
+    {id:"exams",icon:"🎓",label:"Études & Examens",color:"#6ee7b7",desc:"Apprentissage, réussite"},
+    {id:"health",icon:"✨",label:"Énergie & Santé",color:"#f87171",desc:"Vitalité, équilibre"},
+    {id:"justice",icon:"⚡",label:"Justice & Conflits",color:"#e2e8f0",desc:"Litiges, résolution"},
+  ];
+
+  return(
+    <div style={{minHeight:"100vh",background:"radial-gradient(ellipse at 50% 0%,#0e0525,#050111 70%,#000)",...S,position:"relative",overflow:"hidden"}}>
+      <StarField/>
+      <div style={{position:"relative",zIndex:1,maxWidth:540,margin:"0 auto",padding:"20px 14px 60px"}}>
+
+        {/* Header */}
+        <div style={{textAlign:"center",paddingBottom:20,borderBottom:"1px solid rgba(120,80,200,0.2)",marginBottom:20}}>
+          <div style={{fontSize:9,letterSpacing:4,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:5}}>ORACLE BAZI</div>
+          {form.name&&<div style={{fontFamily:"Cinzel Decorative,serif",fontSize:20,color:"#e2d9f3",marginBottom:3}}>{form.name}</div>}
+          <div style={{fontSize:11,color:"rgba(180,150,220,0.45)",fontStyle:"italic"}}>Maître du Jour : <span style={{color:ELEMENT_COLORS[STEM_ELEMENTS[STEMS.indexOf(master)]]}}>{STEM_NAMES[master]||master}</span></div>
+        </div>
+
+        {/* 4 Piliers */}
+        <div style={{marginBottom:20}}>
+          <div style={{fontSize:8,letterSpacing:3,color:"rgba(180,140,255,0.4)",...CINZEL,textTransform:"uppercase",marginBottom:10,textAlign:"center"}}>Les 4 piliers</div>
+          <div style={{display:"flex",gap:6}}>
+            {["year","month","day","hour"].map((p,i)=><PillarCard key={p} label={["Année","Mois","Jour","Heure"][i]} pillar={bazi[p]}/>)}
+          </div>
+        </div>
+
+        {/* Onglets */}
+        <div style={{display:"flex",gap:3,marginBottom:18,background:"rgba(10,3,25,0.8)",borderRadius:50,padding:3,border:"1px solid rgba(100,60,180,0.2)",overflowX:"auto",scrollbarWidth:"none"}}>
+          {TABS.map(t=>(
+            <button key={t} onClick={()=>setTab(t)} style={{flexShrink:0,padding:"7px 9px",borderRadius:50,border:"none",cursor:"pointer",fontSize:9,...CINZEL,letterSpacing:1,background:tab===t?"linear-gradient(135deg,rgba(140,60,255,0.5),rgba(80,30,180,0.7))":"transparent",color:tab===t?"#e2d9f3":"rgba(180,150,220,0.4)",transition:"all 0.2s",whiteSpace:"nowrap"}}>{TAB_LABELS[t]}</button>
+          ))}
+        </div>
+
+        {/* ── PERSONNALITÉ ── */}
+        {tab==="personnalite"&&(
+          <div>
+            <div style={{background:"rgba(10,3,30,0.9)",border:"1px solid rgba(120,80,200,0.2)",borderRadius:14,padding:18,marginBottom:14}}>
+              <div style={{fontSize:9,letterSpacing:2,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:10}}>NATURE PROFONDE</div>
+              <p style={{fontSize:13,color:"rgba(220,210,240,0.85)",lineHeight:1.8,fontStyle:"italic",margin:0}}>{MASTER_PERSONALITY[master]||"Une âme unique dont le destin s'écrit à chaque instant."}</p>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
+              {[{label:"Élément dominant",val:`${ELEMENT_ICONS[dominant]} ${ELEMENT_FR[dominant]}`,sub:"Force & excès",col:ELEMENT_COLORS[dominant]},{label:"Élément faible",val:`${ELEMENT_ICONS[weakest]} ${ELEMENT_FR[weakest]}`,sub:"Carence — à cultiver",col:ELEMENT_COLORS[weakest]},{label:"Pilier du Jour",val:`${bazi.day.stem} ${bazi.day.branch}`,sub:"Ton essence",col:"#c4b5fd"},{label:"Pilier de l'Année",val:`${bazi.year.stem} ${bazi.year.branch}`,sub:"Ta mission",col:"#93c5fd"}].map(c=>(
+                <div key={c.label} style={{background:"rgba(10,3,30,0.9)",border:`1px solid ${c.col}22`,borderRadius:12,padding:13}}>
+                  <div style={{fontSize:8,letterSpacing:2,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:5}}>{c.label}</div>
+                  <div style={{fontSize:14,...CINZEL,color:c.col,fontWeight:600,marginBottom:2}}>{c.val}</div>
+                  <div style={{fontSize:9,color:"rgba(160,140,200,0.4)",fontStyle:"italic"}}>{c.sub}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── 5 ÉLÉMENTS ── */}
+        {tab==="elements"&&(()=>{
+          const sorted=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+          const maxSc=Math.max(...Object.values(scores));
+          const minSc=Math.min(...Object.values(scores));
+          return(
+            <div>
+              <div style={{background:"rgba(10,3,30,0.9)",border:"1px solid rgba(120,80,200,0.2)",borderRadius:14,padding:18,marginBottom:14}}><RadarChart scores={scores}/></div>
+              <div style={{display:"flex",flexDirection:"column",gap:8}}>
+                {sorted.map(([el,sc])=>{
+                  const pct=Math.round((sc/maxSc)*100);
+                  const status=sc===maxSc?"Excès":sc===minSc?"Carence":"Équilibré";
+                  const sCol=status==="Excès"?"#f87171":status==="Carence"?"#60a5fa":"#4ade80";
+                  const ak=status==="Excès"?"excess":status==="Carence"?"lack":"balanced";
+                  return(
+                    <div key={el} style={{background:"rgba(10,3,30,0.9)",border:`1px solid ${status==="Carence"?"#60a5fa44":ELEMENT_COLORS[el]+"22"}`,borderRadius:12,padding:"13px 13px"}}>
+                      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:7}}>
+                        <span style={{...CINZEL,fontSize:11,color:ELEMENT_COLORS[el]}}>{ELEMENT_ICONS[el]} {ELEMENT_FR[el]}</span>
+                        <span style={{fontSize:8,padding:"2px 7px",borderRadius:20,background:`${sCol}18`,color:sCol,border:`1px solid ${sCol}33`}}>{status}</span>
+                      </div>
+                      <div style={{background:"rgba(255,255,255,0.05)",borderRadius:20,height:3,overflow:"hidden",marginBottom:9}}>
+                        <div style={{height:"100%",width:`${pct}%`,background:`linear-gradient(to right,${ELEMENT_COLORS[el]}88,${ELEMENT_COLORS[el]})`,borderRadius:20}}/>
+                      </div>
+                      <div style={{borderTop:`1px solid ${sCol}22`,paddingTop:9,display:"flex",gap:7,alignItems:"flex-start"}}>
+                        <span style={{fontSize:12,flexShrink:0}}>{status==="Carence"?"💡":status==="Excès"?"⚠️":"✦"}</span>
+                        <p style={{fontSize:11,color:status==="Carence"?"rgba(200,220,255,0.8)":status==="Excès"?"rgba(255,200,200,0.75)":"rgba(190,210,190,0.6)",lineHeight:1.6,margin:0,fontStyle:"italic"}}>{ELEMENT_ADVICE[el]?.[ak]}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{marginTop:14,background:"linear-gradient(135deg,rgba(15,5,40,0.95),rgba(8,2,25,0.95))",border:"1px solid rgba(180,120,255,0.2)",borderRadius:14,padding:"16px 14px"}}>
+                <div style={{fontSize:8,letterSpacing:3,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:10}}>✦ L'ENSEIGNEMENT DE TON CIEL</div>
+                <p style={{fontSize:12,color:"rgba(220,210,240,0.8)",lineHeight:1.75,margin:"0 0 9px",fontStyle:"italic"}}>Ton <span style={{color:ELEMENT_COLORS[dominant],fontStyle:"normal",fontWeight:600}}>{ELEMENT_FR[dominant]}</span> dominant est ta force naturelle. Mais c'est ton <span style={{color:"#60a5fa",fontStyle:"normal",fontWeight:600}}>{ELEMENT_FR[weakest]}</span> en carence qui détient la clé de ta prochaine évolution.</p>
+                <div style={{background:"rgba(96,165,250,0.08)",border:"1px solid rgba(96,165,250,0.2)",borderRadius:10,padding:"11px 13px"}}>
+                  <p style={{fontSize:12,color:"rgba(200,220,255,0.85)",lineHeight:1.7,margin:0}}>
+                    <span style={{...CINZEL,fontSize:9,letterSpacing:1,color:"#60a5fa",display:"block",marginBottom:5}}>💡 CE QUE LE CIEL TE DEMANDE</span>
+                    {ELEMENT_ADVICE[weakest]?.lack||"Cultive ton élément le plus faible pour révéler ton plein potentiel."}
+                  </p>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* ── CYCLES DA YUN ── */}
+        {tab==="cycles"&&dayun&&(
+          <div>
+            <div style={{background:"rgba(10,3,30,0.9)",border:"1px solid rgba(120,80,200,0.2)",borderRadius:14,padding:"13px 14px",marginBottom:14,display:"flex",gap:10,alignItems:"center"}}>
+              <div style={{fontSize:20}}>◎</div>
+              <div>
+                <div style={{fontSize:8,letterSpacing:3,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:2}}>DA YUN — CYCLES DE CHANCE</div>
+                <p style={{fontSize:11,color:"rgba(180,160,220,0.5)",fontStyle:"italic",margin:0}}>Ordre {dayun.isDirect?"direct ↗":"inverse ↙"} · Premier cycle à {dayun.startAge} ans</p>
+              </div>
+            </div>
+            <div style={{position:"relative"}}>
+              <div style={{position:"absolute",left:28,top:0,bottom:0,width:1,background:"linear-gradient(to bottom,rgba(140,80,255,0.3),transparent)",zIndex:0}}/>
+              <div style={{display:"flex",flexDirection:"column",gap:9}}>
+                {dayun.cycles.map((c,i)=>{
+                  const cfg=CYCLE_PREDICTIONS[c.relation]||CYCLE_PREDICTIONS["Neutre"];
+                  const stemEl=STEM_ELEMENTS[STEMS.indexOf(c.stem)];
+                  const branchEl=BRANCH_ELEMENTS[BRANCHES.indexOf(c.branch)];
+                  const currentAge=new Date().getFullYear()-birthYear;
+                  const isCurrent=currentAge>=c.startAge&&currentAge<=c.endAge;
+                  return(
+                    <div key={i} style={{display:"flex",gap:10,alignItems:"flex-start",position:"relative",zIndex:1}}>
+                      <div style={{width:13,height:13,borderRadius:"50%",flexShrink:0,marginTop:13,background:isCurrent?cfg.col:"rgba(60,30,100,0.8)",border:`2px solid ${cfg.col}`,boxShadow:isCurrent?`0 0 10px ${cfg.col}`:"none",marginLeft:22}}/>
+                      <div style={{flex:1,background:"rgba(10,3,30,0.92)",border:`1px solid ${isCurrent?cfg.col+"66":"rgba(80,50,140,0.25)"}`,borderRadius:12,padding:"11px 13px"}}>
+                        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:7}}>
+                          <div style={{display:"flex",alignItems:"center",gap:7}}>
+                            <span style={{...CINZEL,fontSize:10,color:isCurrent?"#e2d9f3":"rgba(180,160,220,0.55)",fontWeight:600}}>{c.startAge}–{c.endAge} ans</span>
+                            {isCurrent&&<span style={{fontSize:7,letterSpacing:2,color:cfg.col,background:`${cfg.col}18`,padding:"2px 5px",borderRadius:10,...CINZEL}}>ACTUEL</span>}
+                          </div>
+                          <span style={{fontSize:8,padding:"2px 7px",borderRadius:20,background:cfg.bg,color:cfg.col,border:`1px solid ${cfg.border}`,...CINZEL}}>{cfg.label}</span>
+                        </div>
+                        <div style={{display:"flex",gap:7,alignItems:"center",marginBottom:7}}>
+                          <div style={{background:"rgba(30,10,70,0.8)",border:"1px solid rgba(100,70,180,0.3)",borderRadius:7,padding:"5px 9px",textAlign:"center"}}>
+                            <div style={{...CINZEL,fontSize:13,color:ELEMENT_COLORS[stemEl],fontWeight:700}}>{c.stem}</div>
+                            <div style={{fontSize:8,color:"rgba(160,140,200,0.4)"}}>{ELEMENT_ICONS[stemEl]}</div>
+                          </div>
+                          <div style={{background:"rgba(30,10,70,0.8)",border:"1px solid rgba(100,70,180,0.3)",borderRadius:7,padding:"5px 9px",textAlign:"center"}}>
+                            <div style={{...CINZEL,fontSize:13,color:ELEMENT_COLORS[branchEl],fontWeight:700}}>{c.branch}</div>
+                            <div style={{fontSize:8,color:"rgba(160,140,200,0.4)"}}>{ELEMENT_ICONS[branchEl]}</div>
+                          </div>
+                          <div style={{flex:1,fontSize:9,color:"rgba(180,160,220,0.4)",fontStyle:"italic"}}>{ELEMENT_FR[stemEl]} · {ELEMENT_FR[branchEl]}</div>
+                        </div>
+                        <p style={{fontSize:11,color:"rgba(210,200,235,0.7)",lineHeight:1.6,margin:0,fontStyle:"italic"}}>{c.prediction}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── 6 ASTRES ── */}
+        {tab==="astres"&&(
+          <div>
+            <div style={{textAlign:"center",marginBottom:16}}>
+              <div style={{fontSize:9,letterSpacing:3,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:5}}>TIRAGE CÉLESTE</div>
+              <p style={{fontSize:11,color:"rgba(160,140,200,0.45)",fontStyle:"italic",margin:0}}>Les astres révèlent leur message à travers tes éléments</p>
+            </div>
+            <div style={{display:"flex",flexDirection:"column",gap:9}}>
+              {ASTRES.map((a,i)=><AstreCard key={a.name} astre={a} data={astres[a.name]} delay={i*100}/>)}
+            </div>
+            <button onClick={()=>setAstres(drawAstres(scores,master))} style={{marginTop:14,width:"100%",background:"rgba(80,30,180,0.2)",border:"1px solid rgba(140,80,255,0.3)",borderRadius:50,padding:"11px",color:"rgba(200,170,255,0.65)",fontSize:10,letterSpacing:3,...CINZEL,cursor:"pointer",textTransform:"uppercase"}}>↺ Nouveau tirage</button>
+          </div>
+        )}
+
+        {/* ── CONSULTATION ── */}
+        {tab==="consultation"&&(()=>(
+          <div>
+            <div style={{textAlign:"center",marginBottom:18}}>
+              <div style={{fontSize:9,letterSpacing:3,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:5}}>CONSULTATION ORACULAIRE</div>
+              <p style={{fontSize:11,color:"rgba(160,140,200,0.45)",fontStyle:"italic",margin:0}}>Choisis ton domaine, pose ta question</p>
+            </div>
+            {!consultDomain?(
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
+                {DOMAINS.map(d=>(
+                  <button key={d.id} onClick={()=>{setConsultDomain(d);setConsultA("");setConsultQ("");}} style={{background:"linear-gradient(135deg,rgba(10,3,30,0.95),rgba(20,8,50,0.9))",border:`1px solid ${d.color}33`,borderRadius:13,padding:"18px 10px",cursor:"pointer",textAlign:"center",transition:"all 0.25s"}}>
+                    <div style={{fontSize:24,marginBottom:7}}>{d.icon}</div>
+                    <div style={{...CINZEL,fontSize:10,color:d.color,fontWeight:600,marginBottom:3,lineHeight:1.3}}>{d.label}</div>
+                    <div style={{fontSize:9,color:"rgba(160,140,200,0.4)",fontStyle:"italic",lineHeight:1.4}}>{d.desc}</div>
+                  </button>
+                ))}
+              </div>
+            ):(
+              <div>
+                <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:14}}>
+                  <button onClick={()=>{setConsultDomain(null);setConsultA("");setConsultQ("");}} style={{background:"none",border:"1px solid rgba(120,80,200,0.3)",borderRadius:20,padding:"4px 11px",color:"rgba(180,140,255,0.45)",fontSize:9,letterSpacing:1,...CINZEL,cursor:"pointer"}}>← Retour</button>
+                  <div style={{display:"flex",alignItems:"center",gap:7,flex:1,background:`${consultDomain.color}12`,border:`1px solid ${consultDomain.color}33`,borderRadius:20,padding:"5px 13px"}}>
+                    <span style={{fontSize:15}}>{consultDomain.icon}</span>
+                    <span style={{...CINZEL,fontSize:10,color:consultDomain.color,fontWeight:600}}>{consultDomain.label}</span>
+                  </div>
+                </div>
+                <div style={{marginBottom:12}}>
+                  <label style={{display:"block",fontSize:8,letterSpacing:3,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:7,textTransform:"uppercase"}}>Ta question pour l'oracle</label>
+                  <textarea value={consultQ} onChange={e=>setConsultQ(e.target.value)} placeholder={`Ex : "Dois-je accepter cette opportunité ?"`} rows={3}
+                    style={{width:"100%",background:"rgba(15,4,40,0.9)",border:`1px solid ${consultDomain.color}44`,borderRadius:9,padding:"11px 13px",color:"#e2d9f3",fontSize:12,outline:"none",...S,resize:"none",colorScheme:"dark",lineHeight:1.6}}/>
+                </div>
+                <button onClick={getConsultAnswer} disabled={!consultQ.trim()||consultLoading} style={{width:"100%",padding:"12px",borderRadius:50,background:consultQ.trim()&&!consultLoading?`linear-gradient(135deg,${consultDomain.color}44,${consultDomain.color}22)`:"rgba(30,10,60,0.4)",border:`1px solid ${consultQ.trim()&&!consultLoading?consultDomain.color+"66":"rgba(80,60,120,0.3)"}`,color:consultQ.trim()&&!consultLoading?"#e2d9f3":"rgba(180,150,220,0.3)",fontSize:10,letterSpacing:3,...CINZEL,cursor:consultQ.trim()&&!consultLoading?"pointer":"not-allowed",textTransform:"uppercase",transition:"all 0.3s"}}>
+                  {consultLoading?"L'oracle consulte les astres…":"✦ Interroger l'oracle"}
+                </button>
+                {consultLoading&&<div style={{textAlign:"center",padding:"24px 0"}}><div style={{fontSize:28,animation:"spin 3s linear infinite",display:"inline-block",color:consultDomain.color}}>☯</div><p style={{fontSize:10,color:"rgba(180,150,220,0.4)",marginTop:10,fontStyle:"italic"}}>Lecture en cours…</p></div>}
+                {consultA&&!consultLoading&&(
+                  <div style={{marginTop:14}}>
+                    <div style={{background:"linear-gradient(135deg,rgba(10,3,30,0.97),rgba(15,5,40,0.95))",border:`1px solid ${consultDomain.color}44`,borderRadius:13,padding:"18px 14px"}}>
+                      <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:12,paddingBottom:10,borderBottom:`1px solid ${consultDomain.color}22`}}>
+                        <span style={{fontSize:16}}>{consultDomain.icon}</span>
+                        <div>
+                          <div style={{fontSize:8,letterSpacing:3,color:consultDomain.color,...CINZEL}}>RÉPONSE DE L'ORACLE</div>
+                          <div style={{fontSize:9,color:"rgba(160,140,200,0.4)",fontStyle:"italic",marginTop:1}}>{form.name||"Ton"} mandala céleste a parlé</div>
+                        </div>
+                      </div>
+                      <div style={{whiteSpace:"pre-wrap",fontSize:12,color:"rgba(225,215,245,0.88)",lineHeight:1.8,...S,fontStyle:"italic"}}>{consultA}</div>
+                    </div>
+                    <button onClick={()=>{setConsultA("");setConsultQ("");}} style={{marginTop:9,width:"100%",background:"none",border:"1px solid rgba(120,80,200,0.25)",borderRadius:50,padding:"9px",color:"rgba(180,140,255,0.4)",fontSize:9,letterSpacing:2,...CINZEL,cursor:"pointer"}}>↺ Poser une autre question</button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))()}
+
+        {/* ── ORACLE IA ── */}
+        {tab==="destin"&&(
+          <div>
+            <div style={{background:"rgba(10,3,30,0.9)",border:"1px solid rgba(120,80,200,0.2)",borderRadius:14,padding:18,marginBottom:14}}>
+              <div style={{fontSize:9,letterSpacing:2,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:10}}>LECTURE DU DESTIN</div>
+              {!aiInsight&&!aiLoading&&(
+                <div style={{textAlign:"center",padding:"18px 0"}}>
+                  <p style={{fontSize:12,color:"rgba(180,160,220,0.45)",fontStyle:"italic",marginBottom:18}}>L'oracle attend ton invocation pour révéler ta lecture personnalisée.</p>
+                  <button onClick={getAiInsight} style={{background:"linear-gradient(135deg,rgba(180,100,255,0.3),rgba(100,30,220,0.5))",border:"1px solid rgba(200,130,255,0.5)",borderRadius:50,padding:"11px 26px",color:"#e2d9f3",fontSize:11,letterSpacing:3,...CINZEL,cursor:"pointer",textTransform:"uppercase"}}>✦ Invoquer l'oracle</button>
+                </div>
+              )}
+              {aiLoading&&<div style={{textAlign:"center",padding:"28px 0"}}><div style={{fontSize:26,animation:"spin 3s linear infinite",display:"inline-block"}}>☯</div><p style={{fontSize:11,color:"rgba(180,150,220,0.45)",marginTop:10,fontStyle:"italic"}}>L'oracle consulte les astres…</p></div>}
+              {aiInsight&&(
+                <div>
+                  <div style={{whiteSpace:"pre-wrap",fontSize:13,color:"rgba(220,210,240,0.85)",lineHeight:1.8,fontStyle:"italic"}}>{aiInsight}</div>
+                  <button onClick={getAiInsight} style={{marginTop:14,background:"none",border:"1px solid rgba(120,80,200,0.3)",borderRadius:50,padding:"7px 18px",color:"rgba(180,140,255,0.5)",fontSize:9,letterSpacing:2,...CINZEL,cursor:"pointer"}}>↺ Nouvelle lecture</button>
+                </div>
+              )}
+            </div>
+            <div style={{display:"flex",flexDirection:"column",gap:9}}>
+              {[{label:"Talents naturels",icon:"✦",text:`Tes éléments de ${ELEMENT_FR[dominant]} et ${ELEMENT_FR[Object.entries(scores).sort((a,b)=>b[1]-a[1])[1][0]]} te donnent une capacité naturelle à créer, construire et concrétiser.`},{label:"Défis à traverser",icon:"⚡",text:`La carence de ${ELEMENT_FR[weakest]} peut créer des zones d'ombre — cultive cet élément pour révéler ton plein potentiel.`},{label:"Prochain cycle",icon:"◎",text:"Observe les signes autour de toi — la transition entre deux cycles est souvent marquée par des rencontres significatives."}].map(c=>(
+                <div key={c.label} style={{background:"rgba(10,3,30,0.9)",border:"1px solid rgba(120,80,200,0.15)",borderRadius:12,padding:"13px 14px"}}>
+                  <div style={{fontSize:8,letterSpacing:3,color:"rgba(180,140,255,0.4)",...CINZEL,marginBottom:5}}>{c.icon} {c.label}</div>
+                  <p style={{fontSize:12,color:"rgba(210,200,235,0.75)",lineHeight:1.7,margin:0,fontStyle:"italic"}}>{c.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={{marginTop:28,textAlign:"center"}}>
+          <button onClick={()=>setScreen("home")} style={{background:"none",border:"none",color:"rgba(140,110,180,0.3)",fontSize:9,letterSpacing:3,cursor:"pointer",...CINZEL}}>✦ BAZI ORACLE ✦</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
